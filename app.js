@@ -172,8 +172,12 @@ document.addEventListener("keydown",e=>{if(cur===-2&&!$("v-learn").hidden&&e.key
 /* ---------- audio ---------- */
 let curA=null;
 function stopAudio(){playSeq++;if(curA){curA.onended=curA.onerror=null;curA.pause();curA=null}try{speechSynthesis.cancel()}catch(e){}try{TTS&&TTS.stop()}catch(e){}}
-function sst(text,rate){return new Promise(res=>{try{const u=new SpeechSynthesisUtterance(text);u.lang="es-ES";u.rate=rate||.9;const vs=speechSynthesis.getVoices(),v=vs.find(v=>/^es-ES/i.test(v.lang))||vs.find(v=>/^es/i.test(v.lang));if(v)u.voice=v;u.onend=u.onerror=res;speechSynthesis.speak(u)}catch(e){res()}})}
-function tts(text,rate){if(!text)return Promise.resolve();if(TTS){return TTS.speak(text,{language:"es",rate:Math.max(.7,Math.min(1.5,(rate||1)*.95))}).catch(e=>e&&e.code==="viewer_stopped"?null:sst(text,rate))}return sst(text,rate)}
+const FEM=/m[oó]nica|marisol|helena|laura|elvira|luc[ií]a|elena|abril|irene|sabina|ximena|dalia|paulina|paloma|sof[ií]a|isabel|carmen|ines|in[eé]s|esperanza|soledad|angelica|francisca|google espa|female|mujer/i,MALE=/jorge|pablo|juan|diego|[aá]lvaro|carlos|ra[uú]l|enrique|alberto|andr[eé]s|gonzalo|male\b|hombre/i;
+let FV=null;function femVoice(){if(FV)return FV;let vs=[];try{vs=speechSynthesis.getVoices()}catch(e){}const es=vs.filter(v=>/^es/i.test(v.lang)&&!MALE.test(v.name)),f=es.filter(v=>FEM.test(v.name));FV=f.find(v=>/^es-ES/i.test(v.lang))||f[0]||null;return FV}
+try{speechSynthesis.onvoiceschanged=()=>{FV=null;femVoice()}}catch(e){}
+function sst(text,rate,v){return new Promise(res=>{try{const u=new SpeechSynthesisUtterance(text);u.lang="es-ES";u.rate=rate||.9;u.voice=v;u.onend=u.onerror=res;speechSynthesis.speak(u)}catch(e){res()}})}
+/* every spoken word and phrase uses a female voice: the device's own female Spanish voice when it has one, otherwise a Claude voice ("airy") */
+function tts(text,rate){if(!text)return Promise.resolve();const v=femVoice();if(v)return sst(text,rate,v);if(TTS){return TTS.speak(text,{language:"es",voice:"airy",rate:Math.max(.7,Math.min(1.5,(rate||1)*.95))}).catch(()=>null)}return Promise.resolve()}
 /* audio cache: a story's lines (or a phrase's sentences) are fetched together up front, so playback never waits on the network */
 const ACACHE=new Map();
 function preload(srcs){srcs.filter(x=>x&&!/^(blob|data):/.test(x)&&!ACACHE.has(x)).forEach(src=>{
